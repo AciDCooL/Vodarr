@@ -1,23 +1,33 @@
 # Stage 1: Build Frontend
-FROM node:18-slim AS frontend-builder
+FROM node:22-slim AS frontend-builder
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm install
 COPY frontend/ ./
 RUN npm run build
 
-# Stage 2: Python Backend
-FROM python:3.11-slim
+# Stage 2: Build Python Dependencies (keeps build-essential/perl out of final image)
+FROM python:3.11-slim AS backend-builder
 WORKDIR /app
-
-# Install system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     && rm -rf /var/lib/apt/lists/*
-
-# Copy requirements and install
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+
+# Stage 3: Clean Runtime Image
+FROM python:3.11-slim
+WORKDIR /app
+
+# Apply latest OS security patches (e.g. openssl/libssl)
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy virtualenv from Stage 2
+COPY --from=backend-builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 
 # Copy backend code
 COPY iptv_vod_downloader/ ./iptv_vod_downloader/
