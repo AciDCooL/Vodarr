@@ -15,15 +15,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" "wheel>=0.46.2" && pip install --no-cache-dir -r requirements.txt
 
 # Stage 3: Clean Runtime Image
 FROM python:3.11-slim
 WORKDIR /app
 
-# Apply latest OS security patches (e.g. openssl/libssl)
+# Apply latest OS security patches (e.g. openssl/libssl) and patch bundled pip/setuptools/wheel
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" "wheel>=0.46.2"
 
 # Copy virtualenv from Stage 2
 COPY --from=backend-builder /opt/venv /opt/venv
